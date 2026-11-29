@@ -50,7 +50,7 @@ Field:
 - Kategori pengguna: **Siswa / Guru / Staf** (radio, wajib).
 - Nama lengkap (wajib).
 - Gelar (opsional; hanya disimpan untuk kategori guru).
-- Email Gmail (wajib).
+- Email (wajib).
 - Username (wajib, unik, pola `A-Z a-z 0-9 . _ -`).
 - Kelas (wajib untuk siswa; jurusan opsional).
 - Password + konfirmasi (minimal 8 karakter, di-hash oleh cast `password`).

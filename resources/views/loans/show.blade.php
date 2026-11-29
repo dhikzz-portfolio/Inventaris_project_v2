@@ -827,8 +827,8 @@
                               onsubmit="return confirm('Batalkan pengajuan peminjaman ini? Jadwal akan dibebaskan.')"
                               class="space-y-2">
                             @csrf
-                            <input type="text" name="cancel_reason" maxlength="500" placeholder="Alasan pembatalan (opsional)"
-                                   class="w-full rounded-xl border-slate-300 bg-white text-xs text-slate-800 focus:border-red-500 focus:ring-red-500 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-100">
+                            <input type="text" name="cancel_reason" maxlength="500" placeholder="Alasan pembatalan"
+                                   class="w-full rounded-xl border-slate-300 bg-white text-xs text-slate-800 focus:border-red-500 focus:ring-red-500 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-100" required>
                             <button class="inline-flex min-h-9 w-full items-center justify-center gap-1 rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-red-50 hover:text-red-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-red-950/40 dark:hover:text-red-300">
                                 <span class="material-icons-round text-sm">cancel</span> Batalkan Pengajuan
                             </button>

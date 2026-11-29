@@ -192,7 +192,7 @@
             </div>
 
             <div>
-                <x-input-label for="photo" value="Foto Barang (opsional)" />
+                <x-input-label for="photo" value="Foto Barang (3)" />
                 <input id="photo" name="photo" type="file" accept="image/*"
                     class="mt-1 block w-full text-sm text-slate-600 file:me-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:text-brand-700 hover:file:bg-brand-100 dark:text-slate-300 dark:file:bg-brand-950 dark:file:text-brand-300" />
             </div>

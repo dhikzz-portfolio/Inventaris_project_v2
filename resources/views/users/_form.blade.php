@@ -62,7 +62,7 @@
                     @error('degree') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
                 </div>
                 <div>
-                    <x-input-label value="Email Gmail" />
+                    <x-input-label value="Email" />
                     <input type="email" name="email" value="{{ old('email', $user?->email) }}" placeholder="nama@gmail.com"
                            class="mt-1 block w-full rounded-lg border-slate-300 text-sm focus:ring-amber-500 focus:border-amber-500">
                     @error('email') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror

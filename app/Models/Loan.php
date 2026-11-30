@@ -171,8 +171,11 @@ class Loan extends Model
             return $query->where(function ($q) use ($user) {
                 $q->where('requested_by', $user->id)
                     ->orWhere(function ($scoped) {
-                        $scoped->whereDoesntHave('loanItems.item.room', fn ($room) => $room->where('is_lab', false))
-                            ->whereHas('loanItems');
+                        $scoped->whereHas('loanItems')
+                            ->whereHas('loanItems.item.room', fn ($room) => $room->where('is_lab', true))
+                            ->whereDoesntHave('loanItems.item', fn ($item) => $item
+                                ->whereNull('room_id')
+                                ->orWhereHas('room', fn ($room) => $room->where('is_lab', false)));
                     });
             });
         }
@@ -185,7 +188,11 @@ class Loan extends Model
                     ->orWhere('requested_by', $user->id)
                     ->orWhere(function ($scoped) use ($roomIds) {
                         $scoped->whereHas('loanItems')
-                            ->whereDoesntHave('loanItems.item', fn ($item) => $item->whereNotIn('room_id', $roomIds));
+                            ->whereHas('loanItems.item.room', fn ($room) => $room->where('is_lab', true))
+                            ->whereDoesntHave('loanItems.item', fn ($item) => $item
+                                ->whereNull('room_id')
+                                ->orWhereNotIn('room_id', $roomIds)
+                                ->orWhereHas('room', fn ($room) => $room->where('is_lab', false)));
                     });
             });
         }
@@ -215,16 +222,8 @@ class Loan extends Model
             return false;
         }
 
-        if ($user->isEditorValidator()) {
-            return $items->every(fn (LoanItem $line) => (bool) $line->item?->room?->is_lab);
-        }
-
-        if ($user->isOperator()) {
-            $roomIds = $user->roomScopes()->pluck('room_id')->map(fn ($id) => (int) $id)->all();
-
-            return $roomIds !== [] && $items->every(
-                fn (LoanItem $line) => in_array((int) $line->item?->room_id, $roomIds, true)
-            );
+        if ($user->isEditorValidator() || $user->isOperator()) {
+            return $this->itemsWithinRoomScopes($user, true);
         }
 
         return false;
@@ -245,17 +244,47 @@ class Loan extends Model
             return false;
         }
 
-        if ($user->isEditorValidator()) {
-            return $items->every(fn (LoanItem $line) => (bool) $line->item?->room?->is_lab);
-        }
-
-        if ($user->isOperator()) {
-            $roomIds = $user->roomScopes()->pluck('room_id')->map(fn ($id) => (int) $id)->all();
-
-            return $items->every(fn (LoanItem $line) => in_array((int) $line->item?->room_id, $roomIds, true));
+        if ($user->isEditorValidator() || $user->isOperator()) {
+            return $this->itemsWithinRoomScopes($user, true);
         }
 
         return false;
+    }
+
+    /**
+     * Periksa seluruh item berada pada ruangan laboratorium dalam cakupan user.
+     */
+    private function itemsWithinRoomScopes(User $user, bool $requireLab): bool
+    {
+        $items = $this->loanItems()->with('item.room')->get();
+
+        if ($items->isEmpty()) {
+            return false;
+        }
+
+        if ($user->isEditorValidator()) {
+            return $items->every(fn (LoanItem $line): bool => $line->item?->room?->is_lab === true);
+        }
+
+        if (! $user->isOperator()) {
+            return false;
+        }
+
+        $roomIds = $user->roomScopes()->pluck('room_id')->map(fn ($id) => (int) $id)->all();
+
+        return $roomIds !== [] && $items->every(function (LoanItem $line) use ($roomIds, $requireLab): bool {
+            $room = $line->item?->room;
+
+            return $line->item?->room_id !== null
+                && (! $requireLab || $room?->is_lab === true)
+                && in_array((int) $line->item->room_id, $roomIds, true);
+        });
+    }
+
+    /** Public wrapper for service-layer authorization checks. */
+    public function everyItemWithinRooms(User $user, bool $requireLab = true): bool
+    {
+        return $this->itemsWithinRoomScopes($user, $requireLab);
     }
 
     /** Unit fisik yang sedang dipinjam dalam transaksi ini (hanya yang terbuka). */
@@ -407,6 +436,10 @@ class Loan extends Model
     public function nextApprovalLevelFor(User $approver): ?int
     {
         if ($this->status !== LoanStatus::PENDING || $this->isFullyApproved()) {
+            return null;
+        }
+
+        if ($approver->isOperator() && ! $this->canBeManagedBy($approver)) {
             return null;
         }
 

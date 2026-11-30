@@ -99,6 +99,19 @@
                                         @endif
                                     </p>
                                 @endif
+                                @php
+                                    $roomCodes = $loan->loanItems
+                                        ->pluck('item.room')
+                                        ->filter(fn ($room) => $room?->is_lab === true)
+                                        ->pluck('code')
+                                        ->filter()
+                                        ->unique()
+                                        ->values();
+                                @endphp
+                                <p class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold {{ $roomCodes->isNotEmpty() ? 'text-brand-700 dark:text-brand-300' : 'text-amber-700 dark:text-amber-300' }}">
+                                    <span class="material-icons-round text-sm" aria-hidden="true">meeting_room</span>
+                                    {{ $roomCodes->isNotEmpty() ? 'Laboratorium: '.$roomCodes->implode(', ') : 'Barang umum — kewenangan Wakasek' }}
+                                </p>
                             </div>
                         </div>
 

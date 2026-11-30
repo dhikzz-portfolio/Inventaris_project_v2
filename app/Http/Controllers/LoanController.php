@@ -293,18 +293,37 @@ class LoanController extends Controller
 
     public function pending(Request $request): View
     {
-        return view('loans.pending', [
-            'loans' => $this->scopeFor($request)
-                ->where('status', LoanStatus::PENDING->value)
-                ->with(['borrower.major', 'requester', 'event', 'loanItems.item.room.major'])
-                ->latest()
-                ->get(),
-        ]);
+        $loans = $this->scopeFor($request)
+            ->where('status', LoanStatus::PENDING->value)
+            ->when($request->user()->isEditorValidator(), fn ($query) => $query
+                ->whereHas('loanItems')
+                ->whereHas('loanItems.item.room', fn ($room) => $room->where('is_lab', true))
+                ->whereDoesntHave('loanItems.item', fn ($item) => $item
+                    ->whereNull('room_id')
+                    ->orWhereHas('room', fn ($room) => $room->where('is_lab', false))))
+            ->when($request->user()->isOperator(), fn ($query) => $query
+                ->whereHas('loanItems')
+                ->whereHas('loanItems.item.room', fn ($room) => $room->where('is_lab', true))
+                ->whereDoesntHave('loanItems.item', fn ($item) => $item
+                    ->whereNull('room_id')
+                    ->orWhereNotIn('room_id', $request->user()->roomScopes()->select('room_id'))
+                    ->orWhereHas('room', fn ($room) => $room->where('is_lab', false))))
+            ->with(['borrower.major', 'requester', 'event', 'loanItems.item.room.major'])
+            ->latest()
+            ->get();
+
+        return view('loans.pending', compact('loans'));
     }
 
     public function approve(Request $request, Loan $loan, LoanService $service): RedirectResponse
     {
-        abort_unless($this->canActOn($loan, $request), 403);
+        if (! $this->canActOn($loan, $request)) {
+            if ($request->user()->isOperator()) {
+                return back()->withErrors(['decision' => 'Peminjaman ini di luar laboratorium yang ditugaskan kepada Anda.']);
+            }
+
+            abort(403);
+        }
 
         if (! $loan->isPending()) {
             return back()->withErrors(['decision' => $this->statusMessage($loan)]);
@@ -330,7 +349,13 @@ class LoanController extends Controller
 
     public function reject(Request $request, Loan $loan, LoanService $service): RedirectResponse
     {
-        abort_unless($this->canActOn($loan, $request), 403);
+        if (! $this->canActOn($loan, $request)) {
+            if ($request->user()->isOperator()) {
+                return back()->withErrors(['decision' => 'Peminjaman ini di luar laboratorium yang ditugaskan kepada Anda.']);
+            }
+
+            abort(403);
+        }
 
         if (! $loan->isPending()) {
             return back()->withErrors(['decision' => $this->statusMessage($loan)]);

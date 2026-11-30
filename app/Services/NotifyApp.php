@@ -49,6 +49,31 @@ class NotifyApp
     }
 
     /**
+     * Kirim notifikasi ke Laboran aktif yang memiliki cakupan ruangan terkait.
+     *
+     * @param  iterable<int|string>  $roomIds
+     */
+    public static function toRoomOperators(iterable $roomIds, NotificationType $type, string $message, ?string $link = null): void
+    {
+        $roomIds = collect($roomIds)
+            ->filter(fn ($roomId): bool => filled($roomId))
+            ->map(fn ($roomId): int => (int) $roomId)
+            ->unique()
+            ->values();
+
+        if ($roomIds->isEmpty()) {
+            return;
+        }
+
+        User::query()
+            ->where('role', Role::OPERATOR->value)
+            ->where('is_active', true)
+            ->whereHas('roomScopes', fn ($query) => $query->whereIn('room_id', $roomIds))
+            ->get()
+            ->each(fn (User $user) => self::to($user, $type, $message, $link));
+    }
+
+    /**
      * Pengelola inventaris tingkat sekolah/editor validator — dipakai untuk
      * aktivitas yang hanya dapat ditindaklanjuti role tersebut.
      */

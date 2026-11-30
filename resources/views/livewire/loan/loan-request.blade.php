@@ -2,8 +2,62 @@
     'grid grid-cols-1 gap-4 lg:grid-cols-5',
     'pb-16 md:pb-0' => $cart !== [],
 ])>
-    {{-- Kiri: cari barang + keranjang --}}
+    {{-- Kiri: scope, cari barang, dan keranjang --}}
     <div class="contents lg:col-span-3 lg:block lg:space-y-5">
+        <div class="order-0 rounded-2xl border border-brand-200 bg-brand-50/60 p-5 shadow-sm dark:border-brand-900 dark:bg-brand-950/20 lg:order-none">
+            <h3 class="mb-3 flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-slate-100">
+                <span class="material-icons-round text-brand-600" aria-hidden="true">account_tree</span> 0. Pilih jenis peminjaman
+            </h3>
+            <div class="grid gap-2 sm:grid-cols-2">
+                <button type="button" wire:click="$set('loan_scope', 'LAB')"
+                        @class([
+                            'rounded-xl border px-3 py-3 text-left transition focus:outline-none focus:ring-2 focus:ring-brand-500',
+                            'border-brand-500 bg-brand-600 text-white shadow-sm' => $loan_scope === 'LAB',
+                            'border-brand-200 bg-white text-slate-700 hover:border-brand-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200' => $loan_scope !== 'LAB',
+                        ])>
+                    <span class="block text-sm font-bold">Barang laboratorium</span>
+                    <span @class([
+                        'mt-1 block text-[11px] leading-relaxed',
+                        'text-brand-100' => $loan_scope === 'LAB',
+                        'text-slate-500 dark:text-slate-400' => $loan_scope !== 'LAB',
+                    ])>Disetujui Laboran ruangan terkait.</span>
+                </button>
+                <button type="button" wire:click="$set('loan_scope', 'UMUM')"
+                        @class([
+                            'rounded-xl border px-3 py-3 text-left transition focus:outline-none focus:ring-2 focus:ring-brand-500',
+                            'border-brand-500 bg-brand-600 text-white shadow-sm' => $loan_scope === 'UMUM',
+                            'border-brand-200 bg-white text-slate-700 hover:border-brand-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200' => $loan_scope !== 'UMUM',
+                        ])>
+                    <span class="block text-sm font-bold">Barang umum</span>
+                    <span @class([
+                        'mt-1 block text-[11px] leading-relaxed',
+                        'text-brand-100' => $loan_scope === 'UMUM',
+                        'text-slate-500 dark:text-slate-400' => $loan_scope !== 'UMUM',
+                    ])>Disetujui Wakasek Sarpras/Admin.</span>
+                </button>
+            </div>
+            @if ($loan_scope === 'LAB')
+                @php
+                    $labRoomOptions = $labRooms->map(fn ($lab) => ['value' => (string) $lab->id, 'label' => $lab->code.' — '.$lab->name])->values()->all();
+                @endphp
+                <div class="mt-3">
+                    <x-input-label for="loan-lab-room" value="Laboratorium tujuan *" />
+                    <div class="mt-1">
+                        <x-searchable-select id="loan-lab-room" wire-model="lab_room_id" :selected="$lab_room_id"
+                                             :options="$labRoomOptions" placeholder="Pilih laboratorium…"
+                                             aria-label="Laboratorium tujuan" />
+                    </div>
+                </div>
+            @endif
+        </div>
+
+        @if ($loan_scope === '')
+            <div class="order-1 rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-12 text-center shadow-sm dark:border-slate-700 dark:bg-slate-900 lg:order-none">
+                <span class="material-icons-round text-5xl text-brand-400" aria-hidden="true">inventory_2</span>
+                <p class="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Pilih jenis peminjaman dahulu.</p>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Katalog akan ditampilkan setelah Anda memilih barang laboratorium atau barang umum.</p>
+            </div>
+        @else
         @php
             $selectedFilterCount = collect([$category, $building, $room, $availability])->filter(fn ($value) => $value !== '')->count();
             $categoryFilterOptions = $categories->map(fn ($option) => ['value' => (string) $option->id, 'label' => $option->name])->values()->all();
@@ -105,9 +159,14 @@
             @endif
         </div>
 
-        <div class="order-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 lg:order-none">
-            <h3 class="mb-4 flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-slate-100">
+        <div class="order-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+            <h3 class="mb-4 flex flex-wrap items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-slate-100">
                 <span class="material-icons-round text-brand-600" aria-hidden="true">shopping_basket</span> 2. Keranjang peminjaman ({{ count($cart) }} jenis barang)
+                @if ($loan_scope === 'LAB')
+                    <span class="rounded-full bg-brand-100 px-2 py-1 text-[10px] font-bold text-brand-800 dark:bg-brand-900/50 dark:text-brand-200">Laboratorium: {{ $labRooms->firstWhere('id', (int) $lab_room_id)?->code ?: 'belum dipilih' }}</span>
+                @elseif ($loan_scope === 'UMUM')
+                    <span class="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">Barang umum (Wakasek Sarpras)</span>
+                @endif
             </h3>
 
             @if ($cart === [])
@@ -263,6 +322,7 @@
                 @endif
             @endif
         </div>
+        @endif
     </div>
 
     {{-- Kanan: form pengajuan --}}
@@ -405,7 +465,7 @@
                     @endif
                 </p>
 
-                <button wire:click="submit" wire:loading.attr="disabled"
+                <button wire:click="submit" wire:loading.attr="disabled" @disabled($loan_scope === '')
                         class="mt-auto inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-slate-900">
                     <span wire:loading.remove wire:target="submit" class="material-icons-round text-lg">send</span>
                     <span wire:loading wire:target="submit" class="material-icons-round text-lg animate-spin">progress_activity</span>

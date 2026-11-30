@@ -117,6 +117,8 @@ class LoanService
 
             /** @var Collection<int, Item> $items */
             $items = Item::with('room')->whereIn('id', array_column($merged, 'item_id'))->get()->keyBy('id');
+            $this->assertLoanScopeHomogeneous($items);
+            $this->assertLabUnitAvailability($merged, $items, $start, $due);
             $hasHighValue = $items->contains(fn (Item $item) => $item->is_high_value);
 
             // Wakasek adalah pengelola penuh inventaris sekolah: pengajuannya
@@ -217,11 +219,29 @@ class LoanService
                 return $loan;
             }
 
-            NotifyApp::toApprovers(
-                NotificationType::PERSETUJUAN,
-                "Request peminjaman baru dari {$requester->name}: \"{$purpose}\" (peminjam {$identity['name']})",
-                route('loans.show', $loan)
-            );
+            $hasLabItem = $items->contains(fn (Item $item): bool => $item->room?->is_lab === true);
+
+            if ($hasLabItem) {
+                NotifyApp::toApprovers(
+                    NotificationType::PERSETUJUAN,
+                    "Request peminjaman baru dari {$requester->name}: \"{$purpose}\" (peminjam {$identity['name']})",
+                    route('loans.show', $loan)
+                );
+
+                NotifyApp::toRoomOperators(
+                    $items->pluck('room_id')->filter()->unique(),
+                    NotificationType::PERSETUJUAN,
+                    "Pengajuan peminjaman laboratorium Anda: \"{$purpose}\" (peminjam {$identity['name']}) — menunggu persetujuan Anda.",
+                    route('loans.pending')
+                );
+            } else {
+                NotifyApp::toRoles(
+                    ['ADMIN'],
+                    NotificationType::PERSETUJUAN,
+                    "Request peminjaman barang umum dari {$requester->name}: \"{$purpose}\" (peminjam {$identity['name']})",
+                    route('loans.show', $loan)
+                );
+            }
 
             return $loan;
         });
@@ -328,6 +348,78 @@ class LoanService
     }
 
     /**
+     * Satu pengajuan hanya boleh memuat barang umum atau satu laboratorium.
+     *
+     * @param  Collection<int, Item>  $items
+     *
+     * @throws AvailabilityException
+     */
+    private function assertLoanScopeHomogeneous(Collection $items): void
+    {
+        $hasLabItem = $items->contains(fn (Item $item): bool => $item->room?->is_lab === true);
+        $hasUmumItem = $items->contains(fn (Item $item): bool => $item->room?->is_lab !== true);
+
+        if ($hasLabItem && $hasUmumItem) {
+            throw new AvailabilityException('Satu pengajuan tidak boleh mencampur barang laboratorium dengan barang umum.');
+        }
+
+        if ($hasLabItem && $items->pluck('room_id')->filter()->unique()->count() > 1) {
+            throw new AvailabilityException('Satu pengajuan hanya boleh berisi barang dari satu laboratorium. Ajukan terpisah per laboratorium.');
+        }
+    }
+
+    /**
+     * Katalog yang sudah memiliki unit fisik harus memakai ketersediaan unit
+     * pada ruangan katalog, bukan kuantitas global katalog.
+     *
+     * @param  array<int, array{item_id: int, qty: int}>  $lines
+     * @param  Collection<int, Item>  $items
+     *
+     * @throws AvailabilityException
+     */
+    private function assertLabUnitAvailability(array $lines, Collection $items, string $start, string $due): void
+    {
+        $startAt = Carbon::parse($start);
+        $dueAt = Carbon::parse($due);
+
+        foreach ($lines as $line) {
+            /** @var Item|null $item */
+            $item = $items->get((int) $line['item_id']);
+
+            if ($item?->room?->is_lab !== true || ! $item->units()->exists()) {
+                continue;
+            }
+
+            $availableUnits = (int) $item->units()
+                ->where('room_id', $item->room_id)
+                ->where('status', UnitStatus::AKTIF->value)
+                ->where('condition', Condition::BAIK->value)
+                ->count();
+
+            $borrowed = (int) LoanItem::query()
+                ->where('item_id', $item->id)
+                ->whereHas('loan', fn ($loan) => $loan
+                    ->whereIn('status', [
+                        LoanStatus::PENDING->value,
+                        LoanStatus::APPROVED->value,
+                        LoanStatus::DIPINJAM->value,
+                    ])
+                    ->where('start_date', '<', $dueAt)
+                    ->where('due_date', '>', $startAt))
+                ->selectRaw('COALESCE(SUM(qty_borrowed - COALESCE(qty_returned, 0)), 0) as total')
+                ->value('total');
+
+            $available = max(0, $availableUnits - $borrowed);
+
+            if ((int) $line['qty'] > $available) {
+                throw new AvailabilityException(
+                    "Barang \"{$item->name}\" tidak memiliki {$line['qty']} unit tersedia di laboratorium tersebut."
+                );
+            }
+        }
+    }
+
+    /**
      * Persetujuan berjenjang: level 1 = Laboran, level 2 = Wakasek (barang bernilai tinggi).
      *
      *wakasek (approver level 2) berwenang penuh atas inventaris sekolah. Satu
@@ -340,6 +432,21 @@ class LoanService
         return DB::transaction(function () use ($loan, $approver, $decision, $note, $signaturePath) {
             /** @var Loan $loan */
             $loan = Loan::whereKey($loan->id)->lockForUpdate()->firstOrFail();
+            $lines = $loan->loanItems()->with('item.room')->get();
+
+            if ($approver->isOperator()) {
+                $roomIds = $approver->roomScopes()->pluck('room_id')->map(fn ($id) => (int) $id)->all();
+                $outside = $lines->isEmpty() || $roomIds === [] || $lines->contains(function (LoanItem $line) use ($roomIds): bool {
+                    return $line->item?->room_id === null
+                        || $line->item?->room?->is_lab !== true
+                        || ! in_array((int) $line->item->room_id, $roomIds, true);
+                });
+
+                if ($outside) {
+                    throw new \RuntimeException('Peminjaman ini mencakup barang di luar laboratorium yang ditugaskan kepada Anda.');
+                }
+            }
+
             $expectedLevel = $loan->nextApprovalLevelFor($approver);
 
             if ($expectedLevel === null) {
@@ -360,21 +467,10 @@ class LoanService
             // Laboran/K3 hanya berwenang untuk ruangan laboratorium yang
             // ditugaskan; Ketua Laboran untuk seluruh laboratorium (bukan
             // inventaris nonlaboratorium). Seluruh item harus berada dalam cakupan.
-            if ($approver->isOperator()) {
-                $roomIds = $approver->roomScopes()->pluck('room_id')->map(fn ($id) => (int) $id)->all();
-                $outside = $loan->loanItems()
-                    ->whereHas('item', fn ($q) => $q->whereNotIn('room_id', $roomIds))
-                    ->exists();
-
-                if ($roomIds === [] || $outside) {
-                    throw new \RuntimeException('Peminjaman ini mencakup barang di luar laboratorium yang ditugaskan kepada Anda.');
-                }
-            }
-
             if ($approver->isEditorValidator()) {
-                $outside = $loan->loanItems()
-                    ->whereHas('item.room', fn ($q) => $q->where('is_lab', false))
-                    ->exists();
+                $outside = $lines->isEmpty() || $lines->contains(
+                    fn (LoanItem $line): bool => $line->item?->room?->is_lab !== true
+                );
 
                 if ($outside) {
                     throw new \RuntimeException('Peminjaman ini mencakup inventaris nonlaboratorium di luar kewenangan Ketua Laboran.');
@@ -386,6 +482,10 @@ class LoanService
             $recordedLevel = $approver->isApproverLevel2()
                 ? $loan->finalApprovalLevel()
                 : $expectedLevel;
+
+            if ($recordedLevel === 1 && $lines->pluck('item.room_id')->filter()->unique()->count() > 1) {
+                throw new \RuntimeException('Pengajuan ini mencakup lebih dari satu laboratorium dan harus dipisah per laboratorium sebelum disetujui.');
+            }
 
             $loan->approvals()->create([
                 'approver_id' => $approver->id,

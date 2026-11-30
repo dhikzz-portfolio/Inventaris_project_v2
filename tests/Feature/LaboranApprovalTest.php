@@ -94,9 +94,12 @@ class LaboranApprovalTest extends TestCase
         $this->assertSame($this->wakasek->id, $level2->approver_id);
     }
 
-    public function test_pengajuan_lintas_lingkup_tidak_disetujui_otomatis(): void
+    public function test_pengajuan_lintas_lingkup_ditolak_sebelum_dibuat(): void
     {
-        $loan = app(LoanService::class)->requestLoan(
+        $this->expectException(AvailabilityException::class);
+        $this->expectExceptionMessage('Satu pengajuan hanya boleh berisi barang dari satu laboratorium.');
+
+        app(LoanService::class)->requestLoan(
             $this->laboranTp,
             [
                 ['item_id' => $this->biasaDiLabSendiri->id, 'qty' => 1],
@@ -106,9 +109,6 @@ class LaboranApprovalTest extends TestCase
             '2027-09-01 08:00',
             '2027-09-02 16:00'
         );
-
-        $this->assertSame(LoanStatus::PENDING, $loan->refresh()->status);
-        $this->assertSame(0, $loan->approvals()->count());
     }
 
     public function test_katalog_yang_sama_tidak_dapat_diajukan_dua_kali(): void

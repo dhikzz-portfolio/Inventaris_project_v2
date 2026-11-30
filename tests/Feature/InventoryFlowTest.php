@@ -192,6 +192,8 @@ class InventoryFlowTest extends TestCase
         $this->actingAs($this->guru);
 
         $component = Livewire::test(LoanRequest::class)
+            ->set('loan_scope', 'LAB')
+            ->set('lab_room_id', (string) $this->item->room_id)
             ->set('search', 'Proyektor')
             ->call('add', $this->item->id)
             ->assertSet('cart.0.item_id', $this->item->id)

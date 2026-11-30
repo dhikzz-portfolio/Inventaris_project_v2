@@ -83,6 +83,8 @@ class LoanFeatureTest extends TestCase
         $this->actingAs($this->guruBudi);
 
         Livewire::test(LoanRequest::class)
+            ->set('loan_scope', 'LAB')
+            ->set('lab_room_id', (string) $this->laptop->room_id)
             ->call('add', $this->laptop->id)
             ->call('add', $this->kamera->id)
             ->assertSet('cart.0.item_id', $this->laptop->id)

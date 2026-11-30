@@ -14,6 +14,7 @@ use App\Models\Category;
 use App\Models\Event;
 use App\Models\Item;
 use App\Models\Loan;
+use App\Models\LoanItem;
 use App\Models\Room;
 use App\Models\User;
 use App\Services\LoanService;
@@ -33,6 +34,10 @@ class LoanRequest extends Component
     public string $building = '';
 
     public string $room = '';
+
+    public string $loan_scope = '';
+
+    public string $lab_room_id = '';
 
     public string $availability = '';
 
@@ -80,6 +85,25 @@ class LoanRequest extends Component
     /** Katalog yang sudah dipilih tidak boleh ditambahkan sebagai entri duplikat. */
     public function add(int $itemId): void
     {
+        if ($this->loan_scope === '') {
+            $this->error = 'Pilih dahulu jenis peminjaman: barang laboratorium atau barang umum.';
+
+            return;
+        }
+
+        $cartScope = collect($this->cart)->first()['loan_scope'] ?? null;
+        if ($cartScope !== null && $cartScope !== $this->loan_scope) {
+            $this->error = 'Satu pengajuan hanya boleh berisi satu jenis: barang lab atau barang umum. Kosongkan keranjang dahulu.';
+
+            return;
+        }
+
+        if ($this->loan_scope === 'LAB' && $this->lab_room_id === '') {
+            $this->error = 'Pilih laboratorium tujuan terlebih dahulu.';
+
+            return;
+        }
+
         if (collect($this->cart)->contains(fn (array $line) => (int) $line['item_id'] === $itemId)) {
             $this->error = 'Katalog ini sudah ada di keranjang. Ubah jumlahnya pada daftar pilihan.';
 
@@ -87,16 +111,33 @@ class LoanRequest extends Component
         }
 
         /** @var Item $item */
+        $user = auth()->user();
         $item = Item::with('room')
             ->approved()
             ->notArchived()
-            ->visibleTo(auth()->user())
+            ->when($this->loan_scope !== 'UMUM' || ! $user->isOperator(), fn ($query) => $query->visibleTo($user))
             ->findOrFail($itemId);
 
-        $available = $item->availableQuantity();
+        if ($this->loan_scope === 'LAB' && ((int) $item->room_id !== (int) $this->lab_room_id || $item->room?->is_lab !== true)) {
+            $this->error = "\"{$item->name}\" bukan barang laboratorium yang dipilih.";
+
+            return;
+        }
+
+        if ($this->loan_scope === 'UMUM' && $item->room?->is_lab === true) {
+            $this->error = "\"{$item->name}\" bukan barang umum.";
+
+            return;
+        }
+
+        $available = $this->loan_scope === 'LAB'
+            ? $this->availableLabQuantity($item)
+            : $item->availableQuantity();
 
         if (! $item->isAvailableStatus() || $available < 1) {
-            $this->error = "\"{$item->name}\" tidak memiliki unit yang tersedia untuk dipinjam saat ini.";
+            $this->error = $this->loan_scope === 'LAB'
+                ? "\"{$item->name}\" tidak memiliki unit di laboratorium tersebut."
+                : "\"{$item->name}\" tidak memiliki unit yang tersedia untuk dipinjam saat ini.";
 
             return;
         }
@@ -110,9 +151,24 @@ class LoanRequest extends Component
             'is_high_value' => $item->is_high_value,
             'max' => $available,
             'qty' => 1,
+            'loan_scope' => $this->loan_scope,
         ];
         $this->error = '';
         $this->validateDates();
+    }
+
+    public function updatedLoanScope(): void
+    {
+        $this->cart = [];
+        $this->error = '';
+        $this->reset(['room', 'building', 'lab_room_id']);
+    }
+
+    public function updatedLabRoomId(): void
+    {
+        $this->cart = [];
+        $this->error = '';
+        $this->reset(['room', 'building']);
     }
 
     public function remove(int $index): void
@@ -208,21 +264,27 @@ class LoanRequest extends Component
         $items = Item::query()
             ->approved()
             ->notArchived()
-            ->visibleTo($user)
+            ->when($this->loan_scope !== 'UMUM' || ! $user->isOperator(), fn ($query) => $query->visibleTo($user))
             ->with(['room.building', 'category'])
             ->with(['units' => fn ($query) => $query
-                ->visibleTo($user)
+                ->when($this->loan_scope !== 'UMUM' || ! $user->isOperator(), fn ($units) => $units->visibleTo($user))
                 ->where('status', UnitStatus::AKTIF->value)
                 ->where('condition', Condition::BAIK->value)
                 ->orderBy('inventory_code')
                 ->limit(8),
             ])
             ->withCount(['units as available_units_count' => fn ($query) => $query
-                ->visibleTo($user)
+                ->when($this->loan_scope !== 'UMUM' || ! $user->isOperator(), fn ($units) => $units->visibleTo($user))
                 ->where('status', UnitStatus::AKTIF->value)
                 ->where('condition', Condition::BAIK->value),
             ])
             ->where('status', '!=', ItemStatus::DIHAPUS->value)
+            ->when($this->loan_scope === 'LAB', fn ($query) => $query->where('room_id', (int) $this->lab_room_id))
+            ->when($this->loan_scope === 'UMUM', fn ($query) => $query->where(function ($where) {
+                $where->whereNull('room_id')
+                    ->orWhereHas('room', fn ($room) => $room->where('is_lab', false));
+            }))
+            ->when($this->loan_scope === '', fn ($query) => $query->whereRaw('1 = 0'))
             ->when($this->search !== '', function ($query) {
                 $term = '%'.$this->search.'%';
                 $query->where(fn ($where) => $where
@@ -253,12 +315,19 @@ class LoanRequest extends Component
             'borrowerModes' => BorrowerMode::cases(),
             'borrowerCategories' => BorrowerType::cases(),
             'borrowerAccounts' => $this->borrowerAccountOptions($user),
+            'labRooms' => Room::query()
+                ->where('is_lab', true)
+                ->when($user->isOperator(), fn ($query) => $query->whereIn('id', $user->roomScopes()->select('room_id')))
+                ->orderBy('building_letter')->orderBy('floor')->orderBy('room_no')
+                ->get(),
             'lineStatus' => $this->lineStatuses(),
             'calendar' => $this->calendarData(),
             'categories' => Category::orderBy('name')->get(),
             'buildings' => Building::filterOptions(),
             'rooms' => Room::query()
                 ->when($this->building !== '', fn ($query) => $query->where('building_letter', $this->building))
+                ->when($this->loan_scope === 'LAB', fn ($query) => $query->where('is_lab', true)->whereKey($this->lab_room_id))
+                ->when($this->loan_scope === 'UMUM', fn ($query) => $query->where('is_lab', false))
                 ->orderBy('building_letter')->orderBy('floor')->orderBy('room_no')
                 ->get(),
             'activeFilters' => collect(['search', 'category', 'building', 'room', 'availability'])
@@ -298,6 +367,36 @@ class LoanRequest extends Component
         if ($this->start_date && $this->due_date && $this->due_date <= $this->start_date) {
             $this->error = $this->error ?: 'Tanggal kembali harus setelah tanggal pinjam.';
         }
+    }
+
+    private function availableLabQuantity(Item $item): int
+    {
+        if (! $item->units()->exists()) {
+            return $item->availableQuantity();
+        }
+
+        $availableUnits = (int) $item->units()
+            ->where('room_id', (int) $this->lab_room_id)
+            ->where('status', UnitStatus::AKTIF->value)
+            ->where('condition', Condition::BAIK->value)
+            ->count();
+
+        $startAt = Carbon::parse($this->start_date);
+        $dueAt = Carbon::parse($this->due_date);
+        $borrowed = (int) LoanItem::query()
+            ->where('item_id', $item->id)
+            ->whereHas('loan', fn ($loan) => $loan
+                ->whereIn('status', [
+                    LoanStatus::PENDING->value,
+                    LoanStatus::APPROVED->value,
+                    LoanStatus::DIPINJAM->value,
+                ])
+                ->where('start_date', '<', $dueAt)
+                ->where('due_date', '>', $startAt))
+            ->selectRaw('COALESCE(SUM(qty_borrowed - COALESCE(qty_returned, 0)), 0) as total')
+            ->value('total');
+
+        return max(0, $availableUnits - $borrowed);
     }
 
     /**
@@ -406,8 +505,33 @@ class LoanRequest extends Component
             return;
         }
 
-        // Cegah katalog duplikat walau state frontend dimanipulasi.
         $itemIds = array_map(fn ($line) => (int) $line['item_id'], $this->cart);
+        $items = Item::query()->whereIn('id', $itemIds)->with('room')->get();
+        $labRoomIds = $items->pluck('room_id')->filter()->unique();
+        $hasLabItem = $items->contains(fn (Item $item): bool => $item->room?->is_lab === true);
+        $hasUmumItem = $items->contains(fn (Item $item): bool => $item->room?->is_lab !== true);
+
+        if ($hasLabItem && $hasUmumItem) {
+            $this->error = 'Satu pengajuan tidak boleh mencampur barang laboratorium dengan barang umum.';
+
+            return;
+        }
+
+        if ($hasLabItem && $labRoomIds->count() > 1) {
+            $this->error = 'Satu pengajuan hanya boleh berisi barang dari satu laboratorium. Ajukan terpisah per laboratorium.';
+
+            return;
+        }
+
+        $user = auth()->user();
+        if ($hasLabItem && $user->isOperator()
+            && $labRoomIds->diff($user->roomScopes()->pluck('room_id'))->isNotEmpty()) {
+            $this->error = 'Peminjaman ini mencakup barang di luar laboratorium yang ditugaskan kepada Anda.';
+
+            return;
+        }
+
+        // Cegah katalog duplikat walau state frontend dimanipulasi.
         if (count($itemIds) !== count(array_unique($itemIds))) {
             $this->error = 'Katalog yang sama tidak boleh dipilih lebih dari sekali dalam satu pengajuan.';
 

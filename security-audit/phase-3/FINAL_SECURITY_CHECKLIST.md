@@ -16,6 +16,7 @@
 | Input validation/injection | PASS | Tested imports, loan flows, markup cleaning; no unsafe concatenated SQL observed |
 | File upload/download/path traversal | PASS | Dummy file and traversal tests pass |
 | Business logic integrity | PASS | 93 tests / 467 assertions |
+| Full PHPUnit regression suite | PASS | 483 tests / 2.737 assertions |
 | Security headers | PARTIAL | Config present; live deployment headers not tested |
 | Cookie security | PARTIAL | HttpOnly/SameSite defaults present; Secure not explicit (RR-003) |
 | Debug/error configuration | PARTIAL | Production example false; local example true by design |

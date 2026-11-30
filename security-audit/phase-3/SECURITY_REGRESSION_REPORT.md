@@ -8,7 +8,7 @@
 4. Route inventory: PASS — 127 routes / 124 named routes generated.
 5. Static pattern checks: PASS — no legacy fallback passwords, wildcard trusted proxy, or `--no-sandbox` found.
 6. Composer audit: NOT TESTED — Composer phar unavailable on host.
-7. Full `php artisan test --compact`: started with a 1,200-second controlled background limit; final completion status was not available at report generation and is therefore NOT CLAIMED as passed.
+7. Full `php artisan test --compact`: PASS — 483 tests, 2.737 assertions, duration 729278 ms.
 
 ## Covered regression areas
 

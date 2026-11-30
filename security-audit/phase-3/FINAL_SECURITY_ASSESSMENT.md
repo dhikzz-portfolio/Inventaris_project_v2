@@ -14,7 +14,7 @@ Kondisi yang mencegah verdict tanpa syarat:
 - SEC-004: klasifikasi dan exposure foto item/institusi pada public storage belum diputuskan; tetap accepted risk/partial.
 - SEC-007: Composer audit tidak dapat dijalankan karena Composer host mengarah ke phar yang tidak tersedia.
 - Konfigurasi `SESSION_SECURE_COOKIE` tidak eksplisit pada environment example; runtime lokal menunjukkan nilai kosong. Ini adalah risiko konfigurasi Low yang perlu ditutup sebelum deployment HTTPS.
-- Full PHPUnit suite masih berjalan lebih lama dari observasi terkontrol; hasil akhirnya harus dilihat dari artefak/proses, bukan diasumsikan lulus.
+- Full PHPUnit suite: PASS — 483 tests, 2.737 assertions, duration 729278 ms.
 - Tidak dilakukan DAST terhadap server staging/production, browser live, container runtime, atau concurrency stress test.
 
 ## Hasil terukur

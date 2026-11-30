@@ -477,7 +477,6 @@ class ReportService
                 $binary,
                 $headlessMode,
                 '--disable-gpu',
-                '--no-sandbox',
                 '--no-first-run',
                 '--disable-crash-reporter',
                 '--disable-breakpad',

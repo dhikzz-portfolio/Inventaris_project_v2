@@ -9,6 +9,7 @@ use App\Models\Loan;
 use App\Models\Major;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
 use Tests\TestCase;
 
 class DatabaseSeederTest extends TestCase
@@ -38,6 +39,18 @@ class DatabaseSeederTest extends TestCase
             'loans' => Loan::count(),
         ]);
         $this->assertSame($passwordHash, User::where('email', 'wakasek@gmail.com')->value('password'));
+    }
+
+    public function test_super_admin_seeder_gagal_tanpa_password_saat_akun_belum_ada(): void
+    {
+        $this->seed();
+        Config::set('auth.super_admin.email', 'missing-password@example.test');
+        Config::set('auth.super_admin.password', null);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('SUPER_ADMIN_PASSWORD wajib diisi');
+
+        $this->artisan('db:seed', ['--class' => 'Database\\Seeders\\SuperAdminSeeder']);
     }
 
     public function test_lima_jurusan_resmi_dan_role_final_tersedia(): void

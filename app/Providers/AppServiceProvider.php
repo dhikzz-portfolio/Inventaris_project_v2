@@ -22,7 +22,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Pastikan scheme HTTPS diterapkan saat di belakang reverse proxy (Traefik) atau production domain
-        if (request()->header('x-forwarded-proto') === 'https' || request()->server('HTTPS') === 'on') {
+        if (request()->isSecure()) {
             URL::forceScheme('https');
         } elseif (app()->environment('production') && str_starts_with((string) config('app.url'), 'https://') && ! in_array(request()->getHost(), ['localhost', '127.0.0.1'])) {
             URL::forceScheme('https');

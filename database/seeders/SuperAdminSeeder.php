@@ -25,10 +25,14 @@ class SuperAdminSeeder extends Seeder
         $name = (string) config('auth.super_admin.name', 'Super Admin Pengguna');
         $degree = config('auth.super_admin.degree', 'S.Kom');
         $email = strtolower(trim((string) config('auth.super_admin.email', 'superadmin@gmail.com')));
-        $password = (string) config('auth.super_admin.password', 'superadmin123');
+        $password = (string) config('auth.super_admin.password', '');
         $birthDate = config('auth.super_admin.birth_date', '1980-01-01');
 
         $user = User::where('email', $email)->first();
+
+        if (! $user && $password === '') {
+            throw new \RuntimeException('SUPER_ADMIN_PASSWORD wajib diisi saat membuat akun Super Admin.');
+        }
 
         if (! $user) {
             $user = User::create([

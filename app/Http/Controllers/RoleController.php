@@ -99,11 +99,6 @@ class RoleController extends Controller
             ])
             ->log('Memperbarui permission role '.$roleEnum->label());
 
-        activity('permission')
-            ->causedBy($request->user())
-            ->withProperties(['role' => $roleEnum->value, 'alasan' => $data['reason'] ?? null])
-            ->log('Memperbarui permission role '.$roleEnum->label());
-
         return redirect()->route('roles.show', $roleEnum->value)
             ->with('success', "Permission role {$roleEnum->label()} disimpan.");
     }

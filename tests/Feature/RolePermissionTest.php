@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\RolePermissionManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
 class RolePermissionTest extends TestCase
@@ -205,9 +206,20 @@ class RolePermissionTest extends TestCase
             'reason' => 'Penyesuaian pengawasan laboratorium',
         ]);
 
-        $log = PermissionChangeLog::where('role_name', Role::EDITOR_VALIDATOR->value)->latest('id')->firstOrFail();
+        $logs = PermissionChangeLog::where('role_name', Role::EDITOR_VALIDATOR->value)->get();
+        $this->assertCount(1, $logs);
+
+        $log = $logs->firstOrFail();
         $this->assertNotEmpty($log->before);
         $this->assertContains('catalog.view', $log->after);
+
+        $this->assertSame(
+            1,
+            Activity::query()
+                ->where('log_name', 'permission')
+                ->where('description', 'Memperbarui permission role '.Role::EDITOR_VALIDATOR->label())
+                ->count(),
+        );
     }
 
     public function test_super_admin_tidak_dapat_diedit_dan_tidak_dapat_dibuat_tambahan(): void

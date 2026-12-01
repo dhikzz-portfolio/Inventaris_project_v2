@@ -115,7 +115,18 @@ class LoanRequest extends Component
         $item = Item::with('room')
             ->approved()
             ->notArchived()
-            ->when($this->loan_scope !== 'LAB' || ! $user->isOperator(), fn ($query) => $query->visibleTo($user))
+            ->when(
+                $this->loan_scope !== 'LAB'
+                    || ! $user->isOperator()
+                    || $this->borrower_mode === BorrowerMode::OTHER->value,
+                fn ($query) => $query->visibleTo($user)
+            )
+            ->when(
+                $this->loan_scope === 'LAB'
+                    && $user->isOperator()
+                    && $this->borrower_mode === BorrowerMode::OTHER->value,
+                fn ($query) => $query->whereIn('room_id', $user->roomScopes()->select('room_id'))
+            )
             ->findOrFail($itemId);
 
         if ($this->loan_scope === 'LAB' && ((int) $item->room_id !== (int) $this->lab_room_id || $item->room?->is_lab !== true)) {
@@ -169,6 +180,21 @@ class LoanRequest extends Component
         $this->cart = [];
         $this->error = '';
         $this->reset(['room', 'building']);
+    }
+
+    public function updatedBorrowerMode(): void
+    {
+        $user = auth()->user();
+
+        if (! $user->isOperator() || $this->borrower_mode !== BorrowerMode::OTHER->value) {
+            return;
+        }
+
+        if ($this->lab_room_id !== '' && ! $user->hasRoomScope((int) $this->lab_room_id)) {
+            $this->cart = [];
+            $this->reset(['room', 'building', 'lab_room_id']);
+            $this->error = 'Peminjaman atas nama orang lain hanya dapat menggunakan laboratorium yang ditugaskan kepada Anda.';
+        }
     }
 
     public function remove(int $index): void
@@ -264,17 +290,32 @@ class LoanRequest extends Component
         $items = Item::query()
             ->approved()
             ->notArchived()
-            ->when($this->loan_scope !== 'LAB' || ! $user->isOperator(), fn ($query) => $query->visibleTo($user))
+            ->when(
+                $this->loan_scope !== 'LAB'
+                    || ! $user->isOperator()
+                    || $this->borrower_mode === BorrowerMode::OTHER->value,
+                fn ($query) => $query->visibleTo($user)
+            )
             ->with(['room.building', 'category'])
             ->with(['units' => fn ($query) => $query
-                ->when($this->loan_scope !== 'LAB' || ! $user->isOperator(), fn ($units) => $units->visibleTo($user))
+                ->when(
+                    $this->loan_scope !== 'LAB'
+                        || ! $user->isOperator()
+                        || $this->borrower_mode === BorrowerMode::OTHER->value,
+                    fn ($units) => $units->visibleTo($user)
+                )
                 ->where('status', UnitStatus::AKTIF->value)
                 ->where('condition', Condition::BAIK->value)
                 ->orderBy('inventory_code')
                 ->limit(8),
             ])
             ->withCount(['units as available_units_count' => fn ($query) => $query
-                ->when($this->loan_scope !== 'LAB' || ! $user->isOperator(), fn ($units) => $units->visibleTo($user))
+                ->when(
+                    $this->loan_scope !== 'LAB'
+                        || ! $user->isOperator()
+                        || $this->borrower_mode === BorrowerMode::OTHER->value,
+                    fn ($units) => $units->visibleTo($user)
+                )
                 ->where('status', UnitStatus::AKTIF->value)
                 ->where('condition', Condition::BAIK->value),
             ])
@@ -317,6 +358,10 @@ class LoanRequest extends Component
             'borrowerAccounts' => $this->borrowerAccountOptions($user),
             'labRooms' => Room::query()
                 ->where('is_lab', true)
+                ->when(
+                    $user->isOperator() && $this->borrower_mode === BorrowerMode::OTHER->value,
+                    fn ($query) => $query->whereIn('id', $user->roomScopes()->select('room_id'))
+                )
                 ->orderBy('building_letter')->orderBy('floor')->orderBy('room_no')
                 ->get(),
             'lineStatus' => $this->lineStatuses(),

@@ -8,6 +8,7 @@ use App\Enums\DamageReportStatus;
 use App\Enums\ItemStatus;
 use App\Enums\Role;
 use App\Exports\MonthlyReportExport;
+use App\Livewire\Loan\LoanRequest;
 use App\Models\AssetUnit;
 use App\Models\Building;
 use App\Models\Category;
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
@@ -211,6 +213,29 @@ class RevisionV5Test extends TestCase
                 'borrower_user_id' => $this->guru->id,
             ]
         );
+    }
+
+    public function test_operator_lab_choices_follow_borrower_mode(): void
+    {
+        $assignedRoomId = (int) $this->laboran->roomScopes()->value('room_id');
+        $otherRoom = $this->makeRoom();
+
+        $component = Livewire::actingAs($this->laboran)
+            ->test(LoanRequest::class)
+            ->set('loan_scope', 'LAB')
+            ->assertViewHas('labRooms', function ($rooms) use ($assignedRoomId, $otherRoom): bool {
+                return $rooms->contains('id', $assignedRoomId)
+                    && $rooms->contains('id', $otherRoom->id);
+            });
+
+        $component
+            ->set('borrower_mode', 'OTHER')
+            ->assertViewHas('labRooms', function ($rooms) use ($otherRoom): bool {
+                $scopeIds = $this->laboran->roomScopes()->pluck('room_id')->map(fn ($id): int => (int) $id);
+
+                return ! $rooms->contains('id', $otherRoom->id)
+                    && $rooms->pluck('id')->diff($scopeIds)->isEmpty();
+            });
     }
 
     public function test_borrower_role_cannot_borrow_for_someone_else_even_by_manipulating_request(): void

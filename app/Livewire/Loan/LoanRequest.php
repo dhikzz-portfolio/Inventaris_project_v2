@@ -115,7 +115,7 @@ class LoanRequest extends Component
         $item = Item::with('room')
             ->approved()
             ->notArchived()
-            ->when($this->loan_scope !== 'UMUM' || ! $user->isOperator(), fn ($query) => $query->visibleTo($user))
+            ->when($this->loan_scope !== 'LAB' || ! $user->isOperator(), fn ($query) => $query->visibleTo($user))
             ->findOrFail($itemId);
 
         if ($this->loan_scope === 'LAB' && ((int) $item->room_id !== (int) $this->lab_room_id || $item->room?->is_lab !== true)) {
@@ -264,17 +264,17 @@ class LoanRequest extends Component
         $items = Item::query()
             ->approved()
             ->notArchived()
-            ->when($this->loan_scope !== 'UMUM' || ! $user->isOperator(), fn ($query) => $query->visibleTo($user))
+            ->when($this->loan_scope !== 'LAB' || ! $user->isOperator(), fn ($query) => $query->visibleTo($user))
             ->with(['room.building', 'category'])
             ->with(['units' => fn ($query) => $query
-                ->when($this->loan_scope !== 'UMUM' || ! $user->isOperator(), fn ($units) => $units->visibleTo($user))
+                ->when($this->loan_scope !== 'LAB' || ! $user->isOperator(), fn ($units) => $units->visibleTo($user))
                 ->where('status', UnitStatus::AKTIF->value)
                 ->where('condition', Condition::BAIK->value)
                 ->orderBy('inventory_code')
                 ->limit(8),
             ])
             ->withCount(['units as available_units_count' => fn ($query) => $query
-                ->when($this->loan_scope !== 'UMUM' || ! $user->isOperator(), fn ($units) => $units->visibleTo($user))
+                ->when($this->loan_scope !== 'LAB' || ! $user->isOperator(), fn ($units) => $units->visibleTo($user))
                 ->where('status', UnitStatus::AKTIF->value)
                 ->where('condition', Condition::BAIK->value),
             ])
@@ -317,7 +317,6 @@ class LoanRequest extends Component
             'borrowerAccounts' => $this->borrowerAccountOptions($user),
             'labRooms' => Room::query()
                 ->where('is_lab', true)
-                ->when($user->isOperator(), fn ($query) => $query->whereIn('id', $user->roomScopes()->select('room_id')))
                 ->orderBy('building_letter')->orderBy('floor')->orderBy('room_no')
                 ->get(),
             'lineStatus' => $this->lineStatuses(),
@@ -524,9 +523,15 @@ class LoanRequest extends Component
         }
 
         $user = auth()->user();
+        // Role Member tidak memperoleh pilihan: backend tetap memaksa SELF.
+        $mode = $user->isMember()
+            ? BorrowerMode::SELF->value
+            : $this->borrower_mode;
+
         if ($hasLabItem && $user->isOperator()
+            && $mode === BorrowerMode::OTHER->value
             && $labRoomIds->diff($user->roomScopes()->pluck('room_id'))->isNotEmpty()) {
-            $this->error = 'Peminjaman ini mencakup barang di luar laboratorium yang ditugaskan kepada Anda.';
+            $this->error = 'Peminjaman atas nama orang lain hanya dapat menggunakan laboratorium yang ditugaskan kepada Anda.';
 
             return;
         }
@@ -537,11 +542,6 @@ class LoanRequest extends Component
 
             return;
         }
-
-        // Role Member tidak memperoleh pilihan: backend tetap memaksa SELF.
-        $mode = auth()->user()->isMember()
-            ? BorrowerMode::SELF->value
-            : $this->borrower_mode;
 
         if (! in_array($mode, BorrowerMode::values(), true)) {
             $this->error = 'Pilihan peminjam tidak valid.';

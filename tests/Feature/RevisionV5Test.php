@@ -18,12 +18,14 @@ use App\Models\Room;
 use App\Models\User;
 use App\Models\UserRoomScope;
 use App\Services\AssetUnitService;
+use App\Services\LoanService;
 use App\Services\ReportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
@@ -172,6 +174,43 @@ class RevisionV5Test extends TestCase
             $this->assertSame($actor->id, $loan->requested_by);
             $this->assertSame('Pihak Lain '.$actor->id, $loan->borrower_name);
         }
+    }
+
+    public function test_operator_can_borrow_from_another_lab_only_for_themselves(): void
+    {
+        $otherRoom = $this->makeRoom();
+        [$item] = $this->makeCatalog($otherRoom, 3);
+        $this->assertFalse($this->laboran->hasRoomScope($otherRoom->id));
+
+        $service = app(LoanService::class);
+        $selfLoan = $service->requestLoan(
+            $this->laboran,
+            [['item_id' => $item->id, 'qty' => 1]],
+            'Peminjaman lintas laboratorium untuk diri sendiri',
+            now()->addDays(5)->format('Y-m-d H:i:s'),
+            now()->addDays(6)->format('Y-m-d H:i:s'),
+            null,
+            ['borrower_mode' => 'SELF']
+        );
+
+        $this->assertSame($this->laboran->id, $selfLoan->borrower_id);
+        $this->assertSame('SELF', $selfLoan->borrower_mode->value);
+
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage('laboratorium yang ditugaskan');
+        $service->requestLoan(
+            $this->laboran,
+            [['item_id' => $item->id, 'qty' => 1]],
+            'Peminjaman lintas laboratorium untuk orang lain',
+            now()->addDays(8)->format('Y-m-d H:i:s'),
+            now()->addDays(9)->format('Y-m-d H:i:s'),
+            null,
+            [
+                'borrower_mode' => 'OTHER',
+                'borrower_name' => $this->guru->displayName(),
+                'borrower_user_id' => $this->guru->id,
+            ]
+        );
     }
 
     public function test_borrower_role_cannot_borrow_for_someone_else_even_by_manipulating_request(): void

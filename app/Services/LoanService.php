@@ -118,6 +118,15 @@ class LoanService
             /** @var Collection<int, Item> $items */
             $items = Item::with('room')->whereIn('id', array_column($merged, 'item_id'))->get()->keyBy('id');
             $this->assertLoanScopeHomogeneous($items);
+
+            if ($requester->isOperator()
+                && $identity['mode'] === BorrowerMode::OTHER->value
+                && ! $this->allLinesWithinOperatorScope($requester, $merged, $items)) {
+                throw ValidationException::withMessages([
+                    'borrower_mode' => 'Operator hanya dapat meminjamkan atas nama orang lain dari laboratorium yang ditugaskan kepadanya.',
+                ]);
+            }
+
             $this->assertLabUnitAvailability($merged, $items, $start, $due);
             $hasHighValue = $items->contains(fn (Item $item) => $item->is_high_value);
 

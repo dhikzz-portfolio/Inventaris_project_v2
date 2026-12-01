@@ -402,7 +402,6 @@ class LoanService
                     ->whereIn('status', [
                         LoanStatus::PENDING->value,
                         LoanStatus::APPROVED->value,
-                        LoanStatus::DIPINJAM->value,
                     ])
                     ->where('start_date', '<', $dueAt)
                     ->where('due_date', '>', $startAt))

@@ -317,13 +317,7 @@ class LoanController extends Controller
 
     public function approve(Request $request, Loan $loan, LoanService $service): RedirectResponse
     {
-        if (! $this->canActOn($loan, $request)) {
-            if ($request->user()->isOperator()) {
-                return back()->withErrors(['decision' => 'Peminjaman ini di luar laboratorium yang ditugaskan kepada Anda.']);
-            }
-
-            abort(403);
-        }
+        abort_unless($this->canActOn($loan, $request), 403);
 
         if (! $loan->isPending()) {
             return back()->withErrors(['decision' => $this->statusMessage($loan)]);
@@ -349,13 +343,7 @@ class LoanController extends Controller
 
     public function reject(Request $request, Loan $loan, LoanService $service): RedirectResponse
     {
-        if (! $this->canActOn($loan, $request)) {
-            if ($request->user()->isOperator()) {
-                return back()->withErrors(['decision' => 'Peminjaman ini di luar laboratorium yang ditugaskan kepada Anda.']);
-            }
-
-            abort(403);
-        }
+        abort_unless($this->canActOn($loan, $request), 403);
 
         if (! $loan->isPending()) {
             return back()->withErrors(['decision' => $this->statusMessage($loan)]);

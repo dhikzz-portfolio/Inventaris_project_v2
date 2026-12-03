@@ -114,6 +114,43 @@ class User extends Authenticatable
         return $degree !== '' ? $name.', '.$degree : $name;
     }
 
+    /**
+     * Ringkasan kategori dan cakupan akses untuk daftar administrasi akun.
+     *
+     * @return array{label: string, detail: ?string}
+     */
+    public function accessScopeSummary(): array
+    {
+        return match ($this->role) {
+            Role::SUPER_ADMIN->value => [
+                'label' => 'Cakupan: Administrasi sistem',
+                'detail' => 'Tidak memiliki akses operasional inventaris.',
+            ],
+            Role::ADMIN->value => [
+                'label' => 'Cakupan: Seluruh inventaris sekolah',
+                'detail' => null,
+            ],
+            Role::EDITOR_VALIDATOR->value => [
+                'label' => 'Cakupan: Semua laboratorium',
+                'detail' => null,
+            ],
+            Role::OPERATOR->value => [
+                'label' => 'Kategori: '.($this->operator_category?->label() ?? 'Operator'),
+                'detail' => 'Cakupan: '.($this->major?->name ?? 'Jurusan belum ditentukan'),
+            ],
+            Role::MEMBER->value => [
+                'label' => 'Kategori: '.($this->borrower_type?->label() ?? 'Belum ditetapkan').($this->class_name ? ' · '.$this->class_name : ''),
+                'detail' => $this->major?->name
+                    ? 'Jurusan: '.$this->major->name
+                    : ($this->work_unit ? 'Unit kerja: '.$this->work_unit : null),
+            ],
+            default => [
+                'label' => 'Cakupan belum ditentukan',
+                'detail' => null,
+            ],
+        };
+    }
+
     /** Nama tanpa gelar (dipakai bila gelar sudah menyatu pada nama lama). */
     public function greetingName(): string
     {

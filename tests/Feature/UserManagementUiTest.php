@@ -67,6 +67,18 @@ class UserManagementUiTest extends TestCase
         $this->assertTrue($user->hasRole(Role::OPERATOR->value));
     }
 
+    public function test_daftar_pengguna_menampilkan_kategori_dan_cakupan_berdasarkan_role(): void
+    {
+        $response = $this->actingAs($this->accountAdmin)->get(route('users.index'));
+
+        $response->assertOk();
+        $response->assertSee('Cakupan: Administrasi sistem');
+        $response->assertSee('Cakupan: Seluruh inventaris sekolah');
+        $response->assertSee('Cakupan: Semua laboratorium');
+        $response->assertSee('Kategori: Laboran');
+        $response->assertSee('Kategori: Siswa');
+    }
+
     public function test_super_admin_pengguna_tidak_dapat_menurunkan_role_akun_sendiri(): void
     {
         $this->actingAs($this->accountAdmin)->put(route('users.update', $this->accountAdmin), [

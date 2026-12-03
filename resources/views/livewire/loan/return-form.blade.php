@@ -365,33 +365,32 @@
                                         'border-slate-200 dark:border-slate-700' => ! $isMismatch,
                                         'ring-2 ring-amber-400 ring-offset-2 dark:ring-offset-slate-900' => $focusedIndex === $index,
                                     ])>
-                                        {{-- Kepala kartu: judul + status pemeriksaan --}}
-                                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-700">
-                                            <div class="flex min-w-0 items-center gap-2">
-                                                @if ($row['has_assignment'] && ! $row['returned'])
-                                                    <input type="checkbox" value="{{ $index }}" wire:model.live="selected"
-                                                        aria-label="Pilih unit {{ $row['inventory_code'] ?? $row['item_name'] }}"
-                                                        class="rounded border-slate-300 text-brand-600 focus:ring-brand-500 dark:border-slate-600 dark:bg-slate-950">
-                                                @endif
-                                                <h5 class="text-sm font-bold text-slate-900 dark:text-slate-100">Pengembalian Aset</h5>
-                                            </div>
-                                            <span class="rounded-full px-2.5 py-1 text-[11px] font-bold {{ $unitStatus->badgeClass() }}">
-                                                {{ $unitStatus->label() }}
-                                            </span>
-                                        </div>
+                                        <details class="group" @if ($focusedIndex === $index || in_array($index, $selected, true)) open @endif>
+                                            <summary class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-4 py-3 marker:hidden">
+                                                <div class="flex min-w-0 items-center gap-2">
+                                                    @if ($row['has_assignment'] && ! $row['returned'])
+                                                        <input type="checkbox" value="{{ $index }}" wire:model.live="selected"
+                                                            onclick="event.stopPropagation()"
+                                                            aria-label="Pilih unit {{ $row['inventory_code'] ?? $row['item_name'] }}"
+                                                            class="rounded border-slate-300 text-brand-600 focus:ring-brand-500 dark:border-slate-600 dark:bg-slate-950">
+                                                    @endif
+                                                    <div class="min-w-0">
+                                                        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                                            <span class="truncate text-sm font-bold text-slate-900 dark:text-slate-100">{{ $row['item_name'] }}</span>
+                                                            <span class="font-mono text-xs font-semibold text-brand-700 dark:text-brand-300">{{ $row['inventory_code'] ?? $row['internal_id'] }}</span>
+                                                        </div>
+                                                        <p class="truncate text-[11px] text-slate-500 dark:text-slate-400">{{ $row['unit_location'] ?? $row['room_code'] }}</p>
+                                                    </div>
+                                                </div>
+                                                <div class="flex shrink-0 items-center gap-2">
+                                                    <span class="rounded-full px-2.5 py-1 text-[11px] font-bold {{ $unitStatus->badgeClass() }}">
+                                                        {{ $unitStatus->label() }}
+                                                    </span>
+                                                    <span class="material-icons-round text-slate-400 transition group-open:rotate-180" aria-hidden="true">expand_more</span>
+                                                </div>
+                                            </summary>
 
-                                        {{-- Jalur aset: nama barang › spesifikasi › kode unit --}}
-                                        <nav aria-label="Jalur aset"
-                                            class="flex flex-wrap items-center gap-x-1 gap-y-0.5 border-b border-slate-100 bg-slate-50/70 px-4 py-1.5 text-[11px] text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
-                                            <span>{{ $row['item_name'] }}</span>
-                                            <span class="material-icons-round text-sm text-slate-300 dark:text-slate-600" aria-hidden="true">chevron_right</span>
-                                            <span>{{ $row['specification'] ?: 'Spesifikasi tidak tersedia' }}</span>
-                                            <span class="material-icons-round text-sm text-slate-300 dark:text-slate-600" aria-hidden="true">chevron_right</span>
-                                            <span aria-current="page" class="font-mono font-semibold text-slate-700 dark:text-slate-200">
-                                                {{ $row['inventory_code'] ?? $row['internal_id'] }}
-                                            </span>
-                                        </nav>
-
+                                        <div class="border-t border-slate-100 dark:border-slate-700">
                                         <div class="grid flex-1 grid-cols-1 md:grid-cols-[15rem_1fr]">
                                             {{-- Panel kiri: identitas dan riwayat unit --}}
                                             <div class="border-b border-slate-200 bg-brand-50/60 px-4 py-3 dark:border-slate-700 dark:bg-slate-800/40 md:border-b-0 md:border-e">
@@ -405,13 +404,6 @@
                                                             {{ $row['inventory_code'] ?? $row['internal_id'] }}
                                                         </dd>
                                                     </div>
-                                                    @if (! empty($row['qr']))
-                                                        <div class="flex justify-center rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-700">
-                                                            <img src="{{ $row['qr'] }}" loading="lazy"
-                                                                alt="QR unit {{ $row['inventory_code'] ?? $row['item_name'] }}"
-                                                                class="h-32 w-32">
-                                                        </div>
-                                                    @endif
                                                     <div>
                                                         <dt class="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Lokasi</dt>
                                                         <dd class="mt-0.5 text-xs text-slate-700 dark:text-slate-200">
@@ -442,21 +434,16 @@
 
                                             {{-- Panel kanan: isian pemeriksaan --}}
                                             <div class="flex flex-col p-4">
-                                                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                                    <div>
-                                                        @if ($row['has_assignment'])
-                                                            <x-input-label value="Jumlah kembali" />
-                                                            <div class="mt-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                                                                1 unit ({{ $row['inventory_code'] ?? '-' }})
-                                                            </div>
-                                                        @else
+                                                <div class="grid grid-cols-1 gap-3 {{ $row['has_assignment'] ? 'sm:grid-cols-1' : 'sm:grid-cols-2' }}">
+                                                    @if (! $row['has_assignment'])
+                                                        <div>
                                                             <x-input-label value="Jumlah Kembali *" />
                                                             <input type="number" min="0" max="{{ $row['remaining'] }}"
                                                                 wire:model.live="rows.{{ $index }}.qty_returned"
                                                                 @disabled($row['returned'])
                                                                 class="mt-1 block w-full rounded-lg border-slate-300 text-sm focus:border-brand-500 focus:ring-brand-500 disabled:bg-slate-100 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-100">
-                                                        @endif
-                                                    </div>
+                                                        </div>
+                                                    @endif
 
                                                     <div>
                                                         <x-input-label value="Kondisi Akhir *" />
@@ -510,6 +497,8 @@
                                                 @endif
                                             </div>
                                         </div>
+                                        </div>
+                                        </details>
                                     </div>
                                 </div>
                             @endforeach

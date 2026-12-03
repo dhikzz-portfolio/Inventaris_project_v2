@@ -164,6 +164,7 @@ class ReturnFormLivewireTest extends TestCase
         $component = Livewire::test(ReturnForm::class, ['loan' => $loan])
             ->assertSee('Kursi Kelompok Uji')
             ->assertSee('3 unit dipinjam')
+            ->assertDontSee('Jumlah kembali')
             ->assertSee('Sudah kembali:')
             ->set('rows.0.qty_returned', 1)
             ->set('rows.0.returned_room_id', $this->origRoom->id)

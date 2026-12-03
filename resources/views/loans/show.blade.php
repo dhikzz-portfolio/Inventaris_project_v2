@@ -570,7 +570,7 @@
                 @endif
 
                 @if ($loan->status === \App\Enums\LoanStatus::DIPINJAM && $canManage)
-                    <div class="mt-4 flex justify-end">
+                    <div class="mt-5 flex justify-end border-t border-slate-100 pt-4 dark:border-slate-800">
                         <a href="{{ route('loans.return-form', $loan) }}"
                            class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
                             <span class="material-icons-round text-lg">assignment_return</span> Proses Pengembalian

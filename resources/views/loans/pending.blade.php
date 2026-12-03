@@ -57,7 +57,7 @@
                         ->implode('');
                 @endphp
                 <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
-                    <div class="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+                    <div class="grid gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_220px] lg:items-center">
                         <div class="flex min-w-0 items-start gap-3">
                             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700 dark:bg-brand-950/60 dark:text-brand-300">
                                 {{ $borrowerInitials ?: 'P' }}
@@ -74,21 +74,27 @@
                                 @endif
 
                                 <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $loan->borrower?->major?->name ?: $loan->borrower?->role }}</p>
-                                <div class="mt-2 flex flex-col gap-1.5 text-xs text-slate-500 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 dark:text-slate-400">
+                                <div class="mt-2 grid grid-cols-1 gap-2 text-xs text-slate-600 sm:grid-cols-2 dark:text-slate-300">
                                     @if ($loan->purpose)
-                                        <span class="inline-flex min-w-0 items-start gap-1.5">
-                                            <span class="material-icons-round mt-px text-sm" aria-hidden="true">description</span>
-                                            <span class="break-words">{{ $loan->purpose }}</span>
-                                        </span>
+                                        <div class="flex min-w-0 items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 dark:border-slate-700 dark:bg-slate-800/60">
+                                            <span class="material-icons-round mt-px shrink-0 text-sm text-slate-400" aria-hidden="true">description</span>
+                                            <div class="min-w-0">
+                                                <span class="block text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">Keperluan</span>
+                                                <span class="block break-words">{{ $loan->purpose }}</span>
+                                            </div>
+                                        </div>
                                     @endif
-                                    <span class="inline-flex items-start gap-1.5">
-                                        <span class="material-icons-round mt-px text-sm" aria-hidden="true">calendar_today</span>
-                                        <span>{{ $loan->start_date->format('d M Y, H:i') }} → {{ $loan->due_date->format('d M Y, H:i') }}</span>
-                                    </span>
+                                    <div class="flex min-w-0 items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 dark:border-slate-700 dark:bg-slate-800/60">
+                                        <span class="material-icons-round mt-px shrink-0 text-sm text-slate-400" aria-hidden="true">calendar_today</span>
+                                        <div class="min-w-0">
+                                            <span class="block text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">Periode</span>
+                                            <span class="block break-words">{{ $loan->start_date->format('d M Y, H:i') }} → {{ $loan->due_date->format('d M Y, H:i') }}</span>
+                                        </div>
+                                    </div>
                                     @if ($loan->isOverdue())
-                                        <span class="inline-flex items-center gap-1 font-bold text-red-600 dark:text-red-400">
+                                        <div class="flex items-center gap-1 font-bold text-red-600 sm:col-span-2 dark:text-red-400">
                                             <span class="material-icons-round text-sm" aria-hidden="true">warning</span> Terlambat
-                                        </span>
+                                        </div>
                                     @endif
                                 </div>
                                 @if ($loan->event)
@@ -108,16 +114,19 @@
                                         ->unique()
                                         ->values();
                                 @endphp
-                                <p class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold {{ $roomCodes->isNotEmpty() ? 'text-brand-700 dark:text-brand-300' : 'text-amber-700 dark:text-amber-300' }}">
-                                    <span class="material-icons-round text-sm" aria-hidden="true">meeting_room</span>
-                                    {{ $roomCodes->isNotEmpty() ? 'Laboratorium: '.$roomCodes->implode(', ') : 'Barang umum — kewenangan Wakasek' }}
-                                </p>
+                                <div class="mt-2 flex min-w-0 items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold {{ $roomCodes->isNotEmpty() ? 'text-brand-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-brand-300' : 'text-amber-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-amber-300' }}">
+                                    <span class="material-icons-round mt-px shrink-0 text-sm" aria-hidden="true">meeting_room</span>
+                                    <div class="min-w-0">
+                                        <span class="block text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">Ruangan</span>
+                                        <span class="block break-words">{{ $roomCodes->isNotEmpty() ? 'Laboratorium: '.$roomCodes->implode(', ') : 'Barang umum — kewenangan Wakasek' }}</span>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
-                        <div class="shrink-0 sm:pl-[3.25rem] lg:pl-0">
+                        <div class="w-full lg:w-auto">
                             <a href="{{ route('loans.show', $loan) }}"
-                               class="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 active:bg-brand-800 lg:w-auto dark:focus:ring-offset-slate-900">
+                               class="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 active:bg-brand-800 dark:focus:ring-offset-slate-900">
                                 <span class="material-icons-round text-base" aria-hidden="true">check</span> Proses Persetujuan
                             </a>
                         </div>

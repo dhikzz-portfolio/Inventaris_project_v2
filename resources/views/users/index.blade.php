@@ -147,9 +147,9 @@
                     <colgroup>
                         <col class="w-[25%]">
                         <col class="w-[18%]">
-                        <col class="w-[25%]">
+                        <col class="w-[23%]">
                         <col class="w-[16%]">
-                        <col class="w-[16%]">
+                        <col class="w-[18%]">
                     </colgroup>
                     <thead class="border-b border-slate-200 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
                         <tr>
@@ -162,6 +162,7 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                         @foreach ($users as $user)
+                            @php($accessScope = $user->accessScopeSummary())
                             <tr class="{{ $editUser && $editUser->id === $user->id ? 'bg-brand-50 dark:bg-brand-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800/60' }}">
                                 <td class="px-3 py-4">
                                     <div class="flex flex-wrap items-center gap-1.5 font-medium text-slate-800 dark:text-slate-100">
@@ -183,28 +184,28 @@
                                     ])>{{ \App\Enums\Role::tryFrom($user->role)?->label() }}</span>
                                 </td>
                                 <td class="px-3 py-4 text-xs text-slate-600 dark:text-slate-300">
-                                    {{ $user->major?->name ?: '—' }}
-                                    @if ($user->borrower_type)
-                                        <div class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">Kategori: {{ $user->borrower_type->label() }}@if($user->class_name) • {{ $user->class_name }}@endif</div>
+                                    <div>{{ $accessScope['label'] }}</div>
+                                    @if ($accessScope['detail'])
+                                        <div class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">{{ $accessScope['detail'] }}</div>
                                     @endif
-                                    @if ($user->roomScopes->isNotEmpty())
-                                        <div class="mt-1 truncate text-[10px] text-brand-700 dark:text-brand-300" title="{{ $user->roomScopes->pluck('room.name')->implode(', ') }}">{{ $user->roomScopes->pluck('room.name')->implode(', ') }}</div>
+                                    @if ($user->role === 'OPERATOR' && $user->roomScopes->isNotEmpty())
+                                        <div class="mt-1 truncate text-[10px] text-brand-700 dark:text-brand-300" title="{{ $user->roomScopes->pluck('room.name')->implode(', ') }}">Lab: {{ $user->roomScopes->pluck('room.name')->implode(', ') }}</div>
                                     @endif
                                 </td>
                                 <td class="px-2 py-4 text-center text-xs text-slate-500 dark:text-slate-400">{{ $user->last_login_at?->format('d M Y H:i') ?: 'belum pernah' }}</td>
-                                <td class="px-2 py-4 text-center">
-                                    <div class="flex flex-wrap items-center justify-center gap-2">
+                                <td class="px-2 py-4 text-center align-middle">
+                                    <div class="mx-auto flex w-[96px] flex-col items-stretch gap-1.5">
                                         <a href="{{ route('users.show', $user) }}"
-                                           class="inline-flex min-h-8 items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">Detail</a>
+                                           class="inline-flex min-h-8 w-full items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">Detail</a>
                                         @if ($user->isSuperAdmin())
-                                            <span class="inline-flex min-h-8 items-center rounded-lg bg-slate-100 px-2 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400" title="Akun Super Admin utama tidak dapat diubah Super Admin Pengguna">Terkunci</span>
+                                            <span class="inline-flex min-h-8 w-full items-center justify-center rounded-lg bg-slate-100 px-2 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400" title="Akun Super Admin utama tidak dapat diubah Super Admin Pengguna">Terkunci</span>
                                         @else
                                             <a href="{{ route('users.index', ['edit' => $user->id]) }}"
-                                               class="inline-flex min-h-8 items-center justify-center rounded-lg border border-brand-600 bg-brand-600 px-2.5 text-[11px] font-semibold text-white transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500 dark:border-brand-500 dark:bg-brand-500 dark:hover:bg-brand-400">Ubah</a>
+                                               class="inline-flex min-h-8 w-full items-center justify-center rounded-lg border border-brand-600 bg-brand-600 px-2 text-[11px] font-semibold text-white transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500 dark:border-brand-500 dark:bg-brand-500 dark:hover:bg-brand-400">Ubah</a>
                                             @if ($user->id !== auth()->id())
-                                                <form method="POST" action="{{ route('users.status', $user) }}" onsubmit="return confirm('Ubah status akun {{ $user->name }}?')">
+                                                <form method="POST" action="{{ route('users.status', $user) }}" class="w-full" onsubmit="return confirm('Ubah status akun {{ $user->name }}?')">
                                                     @csrf
-                                                    <button class="inline-flex min-h-8 items-center justify-center rounded-lg border px-2.5 text-[11px] font-semibold transition focus:outline-none focus:ring-2 {{ $user->isActive() ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100 focus:ring-red-500 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/60' : 'border-green-200 bg-green-50 text-green-700 hover:bg-green-100 focus:ring-green-500 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300 dark:hover:bg-green-950/60' }}">
+                                                    <button class="inline-flex min-h-8 w-full items-center justify-center rounded-lg border px-2 text-[11px] font-semibold transition focus:outline-none focus:ring-2 {{ $user->isActive() ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100 focus:ring-red-500 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/60' : 'border-green-200 bg-green-50 text-green-700 hover:bg-green-100 focus:ring-green-500 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300 dark:hover:bg-green-950/60' }}">
                                                         {{ $user->isActive() ? 'Nonaktifkan' : 'Aktifkan' }}
                                                     </button>
                                                 </form>
@@ -219,6 +220,7 @@
             </div>
             <div class="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
                 @foreach ($users as $user)
+                    @php($accessScope = $user->accessScopeSummary())
                     <article @class([
                         'space-y-3 p-4',
                         'bg-brand-50 dark:bg-brand-950/30' => $editUser && $editUser->id === $user->id,
@@ -239,12 +241,12 @@
                             ])>{{ \App\Enums\Role::tryFrom($user->role)?->label() }}</span>
                         </div>
                         <div class="space-y-0.5 text-xs text-slate-500 dark:text-slate-400">
-                            <p>{{ $user->major?->name ?: '—' }}</p>
-                            @if ($user->borrower_type)
-                                <p class="text-[11px]">Kategori: {{ $user->borrower_type->label() }}@if($user->class_name) • {{ $user->class_name }}@endif</p>
+                            <p>{{ $accessScope['label'] }}</p>
+                            @if ($accessScope['detail'])
+                                <p class="text-[11px]">{{ $accessScope['detail'] }}</p>
                             @endif
-                            @if ($user->roomScopes->isNotEmpty())
-                                <p class="text-[11px] text-brand-700 dark:text-brand-300">{{ $user->roomScopes->pluck('room.name')->implode(', ') }}</p>
+                            @if ($user->role === 'OPERATOR' && $user->roomScopes->isNotEmpty())
+                                <p class="text-[11px] text-brand-700 dark:text-brand-300">Lab: {{ $user->roomScopes->pluck('room.name')->implode(', ') }}</p>
                             @endif
                         </div>
                         <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 dark:text-slate-500">
